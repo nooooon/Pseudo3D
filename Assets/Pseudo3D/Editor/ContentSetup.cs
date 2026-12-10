@@ -67,7 +67,12 @@ namespace Pseudo3D.EditorTools
                 var asset = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(AssetDatabase.GUIDToAssetPath(guid));
                 if (asset == null) continue;
                 // 空間は目から 2m 程度まで。影の距離を詰めて影の解像度を上げる（既定の 50m だと影がぼやける）
-                asset.shadowDistance = 2.5f;
+                asset.shadowDistance = 2.0f;
+                // 影のギザギザ対策: 2048 のシャドウマップ＋ソフトシャドウ（実機で 90fps への影響はほぼなし, 2026-12-10）
+                asset.mainLightShadowmapResolution = 2048;
+                var so = new SerializedObject(asset);
+                so.FindProperty("m_SoftShadowsSupported").boolValue = true; // setter が internal のため
+                so.ApplyModifiedPropertiesWithoutUndo();
                 if (asset.name.StartsWith("Mobile"))
                 {
                     // K11 Plus（Adreno 610）で 90fps を安定して出せた組み合わせ（2026-12-10 実測）:
@@ -118,16 +123,17 @@ namespace Pseudo3D.EditorTools
             RenderSettings.ambientLight = new Color(0.06f, 0.06f, 0.08f);
             RenderSettings.reflectionIntensity = 0.3f;
 
-            // キーライト（リアルタイム 1 灯、硬い影）。左上手前から奥へ
+            // キーライト（リアルタイム 1 灯、ソフトシャドウ）。左上手前の高めの位置から。
+            // 高めにすると影が物体の真下寄りに落ちて浮いている高さが分かりやすく、床で影が引き伸ばされにくい
             var lightGo = GameObject.Find("Key Light") ?? new GameObject("Key Light", typeof(Light));
             var light = lightGo.GetComponent<Light>();
             light.type = LightType.Directional;
             light.color = new Color(1f, 0.96f, 0.9f);
             light.intensity = 1.4f;
-            light.shadows = LightShadows.Hard;
+            light.shadows = LightShadows.Soft;
             light.shadowStrength = 0.85f;
             light.lightmapBakeType = LightmapBakeType.Realtime;
-            lightGo.transform.SetPositionAndRotation(new Vector3(0f, 0.5f, -0.3f), Quaternion.Euler(40f, 25f, 0f));
+            lightGo.transform.SetPositionAndRotation(new Vector3(0f, 0.5f, -0.3f), Quaternion.Euler(60f, 25f, 0f));
             RenderSettings.sun = light;
 
             // グリッドの箱: Unlit なのでライトは消す。フォグは控えめ

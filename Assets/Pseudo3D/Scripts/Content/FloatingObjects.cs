@@ -40,6 +40,8 @@ namespace Pseudo3D.Content
 
         [Header("物体")]
         [SerializeField] Item[] items = DefaultItems();
+        [Tooltip("物体どうし・自分自身の影を受けるか。OFF だと影は床だけ（ギザギザが出にくく軽い）")]
+        [SerializeField] bool receiveShadowsOnObjects;
         [Tooltip("上下にゆっくり揺れる幅（m）")]
         [SerializeField] float bobAmplitudeM = 0.004f;
 
@@ -134,7 +136,9 @@ namespace Pseudo3D.Content
             var r = go.GetComponentInChildren<MeshRenderer>();
             r.sharedMaterial = mat;
             r.shadowCastingMode = ShadowCastingMode.On;
-            r.receiveShadows = true;
+            // 影を受けるのは床だけにする。物体どうし・自分自身への影は、斜めから当たる面で階段状のギザギザになりやすい。
+            // 陰影はライトの向き（N・L）で十分に出る。影の計算も減って軽くなる
+            r.receiveShadows = receiveShadowsOnObjects;
 
             animated.Add(new Animated
             {

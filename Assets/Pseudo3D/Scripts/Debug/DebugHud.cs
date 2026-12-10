@@ -222,7 +222,7 @@ namespace Pseudo3D.DebugTools
         {
             var urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
             var sun = RenderSettings.sun;
-            return urp == null ? "" : $"msaa={urp.msaaSampleCount} scale={urp.renderScale:0.##} shadows={(sun != null && sun.shadows != LightShadows.None)} target={Application.targetFrameRate}";
+            return urp == null ? "" : $"msaa={urp.msaaSampleCount} scale={urp.renderScale:0.##} shadows={(sun != null ? sun.shadows : LightShadows.None)} res={urp.mainLightShadowmapResolution} dist={urp.shadowDistance:0.#} pitch={(sun != null ? sun.transform.eulerAngles.x : 0f):0} target={Application.targetFrameRate}";
         }
 
         static void DrawRenderControls()
@@ -245,9 +245,35 @@ namespace Pseudo3D.DebugTools
             var sun = RenderSettings.sun;
             if (sun != null)
             {
-                bool shadows = sun.shadows != LightShadows.None;
-                bool next = GUILayout.Toggle(shadows, "Realtime shadows");
-                if (next != shadows) sun.shadows = next ? LightShadows.Hard : LightShadows.None;
+                GUILayout.BeginHorizontal();
+                GUILayout.Label($"Shadow: {sun.shadows}", GUILayout.Width(120));
+                if (GUILayout.Button("Off")) sun.shadows = LightShadows.None;
+                if (GUILayout.Button("Hard")) sun.shadows = LightShadows.Hard;
+                if (GUILayout.Button("Soft")) sun.shadows = LightShadows.Soft;
+                GUILayout.EndHorizontal();
+
+                GUILayout.BeginHorizontal();
+                GUILayout.Label($"ShadowRes: {urp.mainLightShadowmapResolution}", GUILayout.Width(120));
+                foreach (int res in new[] { 512, 1024, 2048 })
+                    if (GUILayout.Button(res.ToString())) urp.mainLightShadowmapResolution = res;
+                GUILayout.EndHorizontal();
+
+                GUILayout.BeginHorizontal();
+                GUILayout.Label($"ShadowDist: {urp.shadowDistance:0.#}", GUILayout.Width(120));
+                foreach (float d in new[] { 1.5f, 2f, 2.5f })
+                    if (GUILayout.Button(d.ToString("0.#"))) urp.shadowDistance = d;
+                GUILayout.EndHorizontal();
+
+                GUILayout.BeginHorizontal();
+                float pitch = sun.transform.eulerAngles.x;
+                GUILayout.Label($"LightPitch: {pitch:0}", GUILayout.Width(120));
+                foreach (float p in new[] { 40f, 60f, 75f })
+                    if (GUILayout.Button(p.ToString("0")))
+                    {
+                        var e = sun.transform.eulerAngles;
+                        sun.transform.rotation = Quaternion.Euler(p, e.y, e.z);
+                    }
+                GUILayout.EndHorizontal();
             }
         }
 

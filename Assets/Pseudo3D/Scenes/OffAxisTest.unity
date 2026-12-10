@@ -228,7 +228,7 @@ Light:
   m_InnerSpotAngle: 21.80208
   m_CookieSize2D: {x: 0.5, y: 0.5}
   m_Shadows:
-    m_Type: 1
+    m_Type: 2
     m_Resolution: -1
     m_CustomResolution: -1
     m_Strength: 0.85
@@ -284,7 +284,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 97148032}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.3339129, y: 0.20338672, z: -0.07402671, w: 0.9174182}
+  m_LocalRotation: {x: 0.488148, y: 0.1874422, z: -0.10821981, w: 0.84549713}
   m_LocalPosition: {x: 0, y: 0.5, z: -0.3}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -1080,6 +1080,7 @@ MonoBehaviour:
     color: {r: 1, g: 0.95, b: 0.85, a: 1}
     smoothness: 0.6
     spinDegPerSec: 40
+  receiveShadowsOnObjects: 0
   bobAmplitudeM: 0.004
   showFloor: 1
   floorDepthM: 1.5
