@@ -5,7 +5,9 @@ namespace Pseudo3D.Filtering
 {
     /// <summary>
     /// 生のトラッカー出力に「外れ値除去 → One Euro Filter → 予測」をかけて、自身も IHeadTracker として公開する。
-    /// カメラ（約30fps）と描画（60fps）の差は、撮影時刻から現在＋predictionSec までの外挿で埋める。
+    /// カメラ（約20〜30fps）と描画（60〜90fps）の差は、サンプルを受け取ってからの経過時間ぶん速度で外挿して埋め、
+    /// さらに描画フレームごとの指数平滑で、サンプルが届くたびの段差をならす。
+    /// カメラの遅れ（撮影から受け取りまで）は maxLatencyCompensationSec まで先読みで取り戻す。
     ///
     /// 実行順: トラッカーの Update → 本クラスの LateUpdate(-100) → OffAxisCamera の LateUpdate(+100)
     /// </summary>
@@ -21,6 +23,9 @@ namespace Pseudo3D.Filtering
         double lastSeenSampleSec = double.NegativeInfinity; // 最後に評価したサンプルの撮影時刻（捨てたものも含む）
         double filteredSampleSec;                           // 最後にフィルタへ入れたサンプルの撮影時刻
         double lastAcceptedArrivalSec;                      // そのサンプルを受け取った現在時刻
+        float sampleAgeAtArrivalSec;                        // そのサンプルの受け取り時点での古さ（撮影からの経過）
+        Vector3 smoothedOutputM;
+        bool hasSmoothedOutput;
         Vector3 lastRawM;
         int consecutiveRejects;
 
@@ -82,10 +87,25 @@ namespace Pseudo3D.Filtering
                 return;
             }
 
-            float aheadSec = (float)(now - filteredSampleSec) + settings.predictionSec;
+            // 先読み量 = 取り戻す遅れ（サンプルごとに一定）＋受け取ってからの経過（連続的に増える）＋表示までの遅延。
+            // 撮影からの経過そのままを使うと、カメラの遅れ（約 0.2 秒）が上限に掛かって外挿が止まり、サンプルの間で静止してカクつく
+            float latencyCompSec = Mathf.Clamp(sampleAgeAtArrivalSec, 0f, settings.maxLatencyCompensationSec);
+            float aheadSec = latencyCompSec + (float)(now - lastAcceptedArrivalSec) + settings.predictionSec;
             aheadSec = Mathf.Clamp(aheadSec, 0f, settings.maxExtrapolationSec);
+            Vector3 targetM = filter.Value + filter.Derivative * aheadSec;
 
-            EyePositionScreenSpace = filter.Value + filter.Derivative * aheadSec;
+            if (!hasSmoothedOutput || settings.outputSmoothingSec <= 0f)
+            {
+                smoothedOutputM = targetM;
+                hasSmoothedOutput = true;
+            }
+            else
+            {
+                float k = 1f - Mathf.Exp(-Time.unscaledDeltaTime / settings.outputSmoothingSec);
+                smoothedOutputM = Vector3.Lerp(smoothedOutputM, targetM, k);
+            }
+
+            EyePositionScreenSpace = smoothedOutputM;
             TimestampSec = filteredSampleSec;
             Confidence = sourceTracker.Confidence;
             IsTracking = true;
@@ -113,6 +133,7 @@ namespace Pseudo3D.Filtering
             lastRawM = rawM;
             filteredSampleSec = sampleSec;
             lastAcceptedArrivalSec = now;
+            sampleAgeAtArrivalSec = (float)(now - sampleSec);
         }
 
         void Restart(Vector3 rawM, double sampleSec, double now)
@@ -122,6 +143,8 @@ namespace Pseudo3D.Filtering
             lastRawM = rawM;
             filteredSampleSec = sampleSec;
             lastAcceptedArrivalSec = now;
+            sampleAgeAtArrivalSec = (float)(now - sampleSec);
+            hasSmoothedOutput = false;
         }
 
         void MarkLost()
@@ -129,6 +152,7 @@ namespace Pseudo3D.Filtering
             IsTracking = false;
             Confidence = 0f;
             filter.Reset();
+            hasSmoothedOutput = false;
         }
     }
 }

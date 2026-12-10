@@ -1,0 +1,19 @@
+{
+    "name": "Pseudo3D.ARCore",
+    "rootNamespace": "Pseudo3D.Tracking",
+    "references": [
+        "Pseudo3D.Runtime",
+        "Unity.XR.ARFoundation",
+        "Unity.XR.ARSubsystems",
+        "Unity.XR.CoreUtils"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

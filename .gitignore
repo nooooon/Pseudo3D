@@ -145,3 +145,7 @@ crashlytics-build.properties
 # Rider / VS Code
 .idea/
 .vscode/
+
+# XR Simulation のユーザーごとの設定
+/[Aa]ssets/XR/UserSimulationSettings/
+/[Aa]ssets/XR/UserSimulationSettings.meta

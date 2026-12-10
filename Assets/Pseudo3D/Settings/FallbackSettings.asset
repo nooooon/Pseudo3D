@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b92d3718d992543edb241fd715ccb4ca, type: 3}
+  m_Name: FallbackSettings
+  m_EditorClassIdentifier: Pseudo3D.Runtime::Pseudo3D.Fallback.FallbackSettings
+  coastSec: 0.3
+  coastDecaySec: 0.15
+  maxCoastSpeedMps: 0.4
+  holdSec: 1.5
+  returnSmoothTimeSec: 0.5
+  attractDelaySec: 5
+  attractFadeInSec: 3
+  attractAmplitudeM: {x: 0.1, y: 0.03}
+  attractPeriodSec: 12
+  reacquireSpeedMps: 0.5
+  reacquireMinSec: 0.08
+  reacquireMaxSec: 0.6

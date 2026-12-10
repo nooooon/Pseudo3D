@@ -227,16 +227,51 @@ public interface IHeadTracker
 | Calibration/DeviceCalibration.cs | 機種ごとの実測値（ScriptableObject）。K11 Plus の値は計算値の仮置き | 済（端末内保存は未） |
 | Rendering/OffAxisCamera.cs | 窓に揃えたカメラ＋非対称視錐台 | 済 |
 | Content/GridBox.cs | テスト用「グリッドの箱」を実行時に生成 | 済 |
+| ARCore/ArCoreFaceTracker.cs | AR Foundation（ARCore Augmented Faces, インカメラ）。顔メッシュの目の頂点（33/133, 362/263）から目の中点を求めて画面座標系へ変換 | 実装済み（M0 検証中） |
+| Tracking/TrackerSwitcher.cs | トラッキング方式の切り替え（エディタ=Mock, 実機=ARCore）。デバッグ画面のボタンからも切り替え | 済 |
+| Editor/ArCoreSetup.cs | XR Plug-in Management で ARCore を有効化（Optional）し、OffAxisTest に AR Session / XR Origin（AR カメラは描画しない）を組み込む | 済 |
+| Fallback/FallbackController.cs (+Settings) | 見失い時の挙動（4.6）。惰性で減速 → その場で保持（1.5 秒）→ 既定視点へなめらかに戻す → 一定時間（5 秒）でアトラクトモード（8 の字に揺らす）→ 再検出で距離に応じた時間（0.08〜0.6 秒）で追跡へ。EyePoseFilter と OffAxisCamera の間に入る IHeadTracker | 済（実機で確認） |
+| Content/FloatingObjects.cs | テスト用「暗い空間に浮かぶ物体」を実行時に生成（陰影のある物体、床の影、塵）。既定のコンテンツ | 済（実機で描画を確認） |
+| Content/ContentEnvironment.cs | コンテンツごとのフォグ（画面の平面からの奥行きで掛かるよう毎フレーム距離を調整）・環境光・キーライト | 済 |
+| Content/ContentSwitcher.cs | テスト用コンテンツの切り替え（デバッグ画面の Scene ボタン） | 済 |
+| Content/ContentMeshes.cs | 組み込みメッシュ（コライダーなし）、トーラス・多面体・塵のメッシュ生成 | 済 |
+| Rendering/ViewSettings.cs | 見え方の調整（運動視差の強調係数 parallaxGain）。デバッグ画面のスライダー | 済 |
+| Editor/ContentSetup.cs | マテリアル・ViewSettings の作成、URP の影の距離（2.5m）と MSAA 2x、シーンへのライト・フォグ・コンテンツの組み込み（メニュー Pseudo3D → Setup Content） | 済 |
 | AppBootstrap.cs | 起動時設定。targetFrameRate（60以上でリフレッシュレートを割り切れる値）、スリープ無効 | 済 |
 | Editor/AndroidBuilder.cs | APK ビルド（メニュー／コマンドライン） | 済 |
 | Debug/DebugHud.cs | 暫定の IMGUI デバッグ画面（F1 / 3本指タップ） | 済（カメラ映像の重ね表示などは未） |
 | Scenes/OffAxisTest.unity | テストシーン（ScreenWindow＋OffAxisCamera、Main Camera、Trackers＝Mock＋Filter、GridBox、DebugHud）。Build Settings の先頭 | 済（エディタで箱の開口と画面枠の一致、視点移動を確認） |
-| Settings/ | `DeviceCalibration_K11Plus.asset`、`EyePoseFilterSettings.asset`、`GridBoxBase.mat`（URP/Unlit） | 済 |
+| Settings/ | `DeviceCalibration_K11Plus.asset`、`EyePoseFilterSettings.asset`、`ViewSettings.asset`、`FallbackSettings.asset`、`GridBoxBase.mat`・`FloatingUnlit.mat`（URP/Unlit）、`FloatingLit.mat`（URP/Lit） | 済 |
 
 - 実機（K11 Plus, TB352FU, Android 15）: 画面は 90Hz のモードのみ。60fps 指定は割り切れず 45fps になる。
   - Android 15 の「ゲームの既定フレームレート」（GameManagerService が appCategory=game のアプリに 60 の上限を掛ける）で、90Hz 画面では 45fps に落ちていた。
-    **Player Settings の Optimized Frame Pacing（`androidUseSwappy`）を ON** にして、アプリから targetFrameRate を OS に要求すると解除され、90fps で動く（確認済み）。OFF に戻さないこと。
+    - 対策: **Player Settings でアプリを「ゲーム」として宣言しない**（`AndroidIsGame: 0`、`useAndroidAppCategory: 0`）。Optimized Frame Pacing（`androidUseSwappy`）も ON のままにしておく（Vulkan のときはこれだけでも解除できた）。
+    - この上限は **UID に残る**。一度ゲームとして入れた端末では、上書きインストールでは消えないので `adb uninstall` してから入れ直す。
+- 描画 API は **OpenGL ES 3 を先頭**、Vulkan を次にしている。Vulkan だと ARCore が毎フレーム `The texture buffer handle is null` を出し、カメラフレームの時刻も取れなかった。
 - ビルドでは物理モジュールが削られるので、実行時に `GameObject.CreatePrimitive` を使わない（コライダー追加でエラーになる）。
-- 実行順: トラッカー（Update）→ EyePoseFilter（LateUpdate, order -100）→ OffAxisCamera（LateUpdate, order +100）
+- 実行順: トラッカー（Update）→ EyePoseFilter（LateUpdate, order -100）→ FallbackController（LateUpdate, order -50）→ OffAxisCamera（LateUpdate, order +100）→ ContentEnvironment（+110）
 - `IHeadTracker.TimestampSec` の時計は `Time.realtimeSinceStartupAsDouble` に揃える（ARCore 等の実装側で変換）。
 - Unity 上の窓の座標: ローカル +Z が画面の奥。画面座標系（+Z が鑑賞者側）から z の符号を反転して使う。
+
+### M0（ARCore 顔トラッキング）の途中経過 — 2026-12-10
+- K11 Plus は Google の ARCore 対応端末一覧に掲載。**Google Play Services for AR（ARCore）が未インストールだった**ので Play ストアから入れた（1.58）。入れた後は Google アカウントをサインアウトしても動く想定（自動更新はされない）。
+- インカメラで顔を検出できた。顔の更新は **約 20Hz**（室内照明でカメラが 30fps 出ていない可能性）。
+- カメラの撮影から Unity で受け取るまで **約 180〜220ms**（ARCore のフレーム時刻と `elapsedRealtimeNanos` の差）。運動視差には大きいので要検討（MediaPipe との比較材料）。
+- `ARSession` の **Match Frame Rate は OFF**（ON だとカメラの新フレームまで毎フレーム待ち、描画が 20fps に落ちる）。`ArCoreSetup` で設定している。
+- 描画は ARCore 動作中で 75fps 前後（90Hz 目標）。
+- 実機で確認済み: 左右・上下の向きは既定値（`mirrorX = true`, `mirrorY = false`）で正しい。距離（z）も実測に近い（`depthScale = 1`）。遅れは体感ではあまり気にならない。
+- 課題: **奥行きがあまり感じられない**（2026-12-10 の所感、グリッドの箱）。→ 下の「浮かぶ物体」のシーンで改善した。
+- 奥行き感の対策として「暗い空間に浮かぶ物体」のテストシーンを追加（2026-12-10）。陰影・床の影・奥へのフォグ・塵・運動視差の強調（parallaxGain）を入れた。体感の評価はこれから。
+  - シーンのフォグは Linear を有効にしておく（ビルドでフォグのシェーダーが削られないように）。距離は実行中に ContentEnvironment が決める。
+  - 実機の所感: 前より立体的に見える。
+- カクつきの対策（2026-12-10）:
+  - **EyePoseFilter の外挿が止まっていた**: 撮影からの経過（ARCore は約 0.2 秒）が外挿の上限（0.15 秒）に掛かり、サンプルの間で出力が静止して約 20Hz の段差になっていた。
+    先読み量を「取り戻す遅れ（上限 `maxLatencyCompensationSec`）＋受け取ってからの経過＋`predictionSec`」に変え、描画フレームごとの指数平滑（`outputSmoothingSec`）を追加した。
+  - **描画のフレーム間隔が 11ms と 22ms で混ざっていた**（GPU 律速で 90fps に届かず）。90Hz 画面では一定の間隔で出すことが大事。
+    Mobile_RPAsset を **MSAA なし・レンダースケール 0.7・HDR なし** にして、影ありで 90fps（間隔 11.1ms で一定、GPU 約 15ms）になった。
+  - **デバッグ画面（IMGUI）を表示すると GPU が約 13ms 増える**。既定は非表示にした（3本指タップ / F1 で表示）。性能は 5 秒ごとに `[Perf]` としてログに出る（`adb logcat -s Unity`）。
+  - デバッグ画面に、目標 fps（45/60/90）・MSAA・レンダースケール・影の切り替えと、CPU/GPU の処理時間を追加した（Player Settings の Frame Timing Stats を有効化）。
+- 見失ったときに視点がピタッと止まって固まって見える → FallbackController を追加（2026-12-10）。デバッグ画面の Fallback 欄で状態と時間を調整できる。
+  - 一瞬外れただけで既定視点へ戻り始め、追跡への復帰も遅かった → 戻る前に「保持」を入れ、再検出時の移行時間を距離に比例させた（短い見失いならほぼすぐ復帰）。実機で改善を確認。
+- エディタのセットアップスクリプトの注意: `EditorSceneManager.OpenScene` で未参照のアセットがアンロードされ、直前に作ったアセットの参照が null になる。シーンを開いた後に `LoadAssetAtPath` で読み直すこと（ContentSetup で ViewSettings が未設定になっていた）。
+- アトラクトモードで視点が横に動くと GPU が 19〜23ms になり、ときどき 22ms のフレームが混ざる（正面では約 15ms）。気になるなら影の解像度やレンダースケールを下げる。

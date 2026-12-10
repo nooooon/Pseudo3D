@@ -21,6 +21,8 @@ namespace Pseudo3D.Rendering
         [Tooltip("画面＝窓を表す Transform。未指定ならこの GameObject")]
         [SerializeField] Transform screenWindow;
         [SerializeField] DeviceCalibration calibration;
+        [Tooltip("見え方の調整（運動視差の強調など）。未指定なら強調なし")]
+        [SerializeField] ViewSettings viewSettings;
 
         [Tooltip("目の位置の入力（通常は EyePoseFilter。M2 以降は FallbackController）")]
         [SerializeField] MonoBehaviour eyeSource;
@@ -41,6 +43,7 @@ namespace Pseudo3D.Rendering
 
         public Vector3 CurrentEyeScreenSpaceM => currentEyeScreenSpaceM;
         public DeviceCalibration Calibration => calibration;
+        public ViewSettings ViewSettings => viewSettings;
         public bool ForceDefaultEye { get => forceDefaultEye; set => forceDefaultEye = value; }
 
         Transform Window => screenWindow != null ? screenWindow : transform;
@@ -104,9 +107,12 @@ namespace Pseudo3D.Rendering
             float halfW = calibration.screenWidthM * 0.5f;
             float halfH = calibration.screenHeightM * 0.5f;
 
+            // 運動視差の強調（左右・上下の移動量だけを拡大する）
+            float gain = viewSettings != null ? viewSettings.parallaxGain : 1f;
+
             // 画面座標系 → Unity ローカル（z 反転）
             float distM = Mathf.Max(minEyeDistanceM, eyeScreenSpaceM.z);
-            Vector3 eyeLocal = new Vector3(eyeScreenSpaceM.x, eyeScreenSpaceM.y, -distM);
+            Vector3 eyeLocal = new Vector3(eyeScreenSpaceM.x * gain, eyeScreenSpaceM.y * gain, -distM);
 
             Transform camT = targetCamera.transform;
             camT.SetPositionAndRotation(window.TransformPoint(eyeLocal), window.rotation);

@@ -2,7 +2,17 @@
     "name": "Pseudo3D.Editor",
     "rootNamespace": "Pseudo3D.EditorTools",
     "references": [
-        "Pseudo3D.Runtime"
+        "Pseudo3D.Runtime",
+        "Pseudo3D.ARCore",
+        "Unity.XR.ARFoundation",
+        "Unity.XR.ARSubsystems",
+        "Unity.XR.ARCore",
+        "Unity.XR.ARCore.Editor",
+        "Unity.XR.Management",
+        "Unity.XR.Management.Editor",
+        "Unity.XR.CoreUtils",
+        "Unity.InputSystem",
+        "Unity.RenderPipelines.Universal.Runtime"
     ],
     "includePlatforms": [
         "Editor"

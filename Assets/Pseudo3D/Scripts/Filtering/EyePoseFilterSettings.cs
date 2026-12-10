@@ -15,10 +15,17 @@ namespace Pseudo3D.Filtering
         public float dCutoffHz = 1.0f;
 
         [Header("予測")]
-        [Tooltip("撮影時刻からの経過に加えて、さらに先読みする時間（秒）。表示までの遅延分")]
+        [Tooltip("撮影から受け取るまでの遅れのうち、速度で先読みして取り戻す上限（秒）。" +
+                 "ARCore は約 0.2 秒遅れるが、全部取り戻すとノイズが大きく増えるので一部だけにする")]
+        public float maxLatencyCompensationSec = 0.05f;
+        [Tooltip("さらに先読みする時間（秒）。描画から表示までの遅延分")]
         public float predictionSec = 0.03f;
-        [Tooltip("外挿の上限（秒）。これを超えて先は読まない")]
+        [Tooltip("外挿の上限（秒）。上の 2 つ＋カメラのフレーム間隔より大きくしておくこと（小さいとサンプルの間で止まり、カクつく）")]
         public float maxExtrapolationSec = 0.15f;
+
+        [Header("出力の平滑化")]
+        [Tooltip("描画フレームごとに掛ける指数平滑の時定数（秒）。カメラ（約 20〜30Hz）のサンプルが届くたびの小さな段差をならす。0 で無効")]
+        public float outputSmoothingSec = 0.03f;
 
         [Header("外れ値")]
         [Tooltip("1サンプルでこれ以上跳んだ値は捨てる（m）")]

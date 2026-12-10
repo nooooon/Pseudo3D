@@ -25,6 +25,10 @@ namespace Pseudo3D.Calibration
         public float cameraFovDeg = 78f;
         [Tooltip("距離推定の補正係数（メジャーで実測した距離と合わせる）")]
         public float depthScale = 1f;
+        [Tooltip("トラッカーの X を反転する（インカメラは鏡像になりやすい）。頭を右へ動かして x が増えるように合わせる")]
+        public bool mirrorX = true;
+        [Tooltip("トラッカーの Y を反転する。頭を上げて y が増えるように合わせる")]
+        public bool mirrorY;
 
         [Header("既定視点")]
         [Tooltip("未検出時の既定視点（画面座標系, m）")]

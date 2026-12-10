@@ -17,7 +17,7 @@ namespace Pseudo3D.Tracking
     ///   Space          … 押している間「見失い」状態にする
     ///   R              … 既定位置に戻す
     /// </summary>
-    public class MockTracker : MonoBehaviour, IHeadTracker
+    public class MockTracker : MonoBehaviour, IHeadTracker, ITrackerDiagnostics
     {
         [Header("目の位置の範囲（画面座標系, m）")]
         [SerializeField] Vector3 initialEyePosM = new Vector3(0f, 0f, 0.7f);
@@ -51,6 +51,9 @@ namespace Pseudo3D.Tracking
         public Vector3 EyePositionScreenSpace { get; private set; }
         public double TimestampSec { get; private set; }
         public float Confidence { get; private set; }
+
+        public string DisplayName => "Mock";
+        public string DiagnosticsText => $"Mock  sample {sampleRateHz:F0} Hz, latency {latencySec * 1000f:F0} ms";
 
         public bool FollowMouse { get => followMouse; set => followMouse = value; }
         public bool AutoSway { get => autoSway; set => autoSway = value; }

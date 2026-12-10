@@ -124,55 +124,8 @@ namespace Pseudo3D.Content
             return go.transform;
         }
 
-        /// <summary>
-        /// コライダーなしで組み込みメッシュの GameObject を作る。
-        /// CreatePrimitive はコライダーを付けるが、ビルドでは物理モジュールが削られていてエラーになるため使わない。
-        /// 組み込み FBX は CreatePrimitive と大きさ・縦横比が違うことがあるので、子の "Mesh" のスケールで軸ごとに合わせる。
-        /// 返す GameObject（親）の localScale は CreatePrimitive と同じ意味で使える。
-        /// </summary>
-        GameObject CreateMeshObject(PrimitiveType type, string objName)
-        {
-            var go = new GameObject(objName);
-            go.transform.SetParent(generatedRoot, false);
-
-            Mesh mesh = LoadBuiltinMesh(type);
-            Vector3 expected = ExpectedPrimitiveSize(type);
-            Vector3 actual = mesh.bounds.size;
-            var scale = new Vector3(
-                actual.x > 1e-6f ? expected.x / actual.x : 1f,
-                actual.y > 1e-6f ? expected.y / actual.y : 1f,
-                actual.z > 1e-6f ? expected.z / actual.z : 1f);
-
-            var child = new GameObject("Mesh", typeof(MeshFilter), typeof(MeshRenderer));
-            child.transform.SetParent(go.transform, false);
-            child.transform.localScale = scale;
-            child.GetComponent<MeshFilter>().sharedMesh = mesh;
-            return go;
-        }
-
-        /// <summary>CreatePrimitive で作られる形の大きさ（バウンディングボックス）。厚みのない軸は 0。</summary>
-        static Vector3 ExpectedPrimitiveSize(PrimitiveType type) => type switch
-        {
-            PrimitiveType.Cylinder => new Vector3(1f, 2f, 1f),
-            PrimitiveType.Capsule => new Vector3(1f, 2f, 1f),
-            PrimitiveType.Plane => new Vector3(10f, 0f, 10f),
-            PrimitiveType.Quad => new Vector3(1f, 1f, 0f),
-            _ => Vector3.one,
-        };
-
-        static Mesh LoadBuiltinMesh(PrimitiveType type)
-        {
-            string file = type switch
-            {
-                PrimitiveType.Sphere => "Sphere.fbx",
-                PrimitiveType.Capsule => "Capsule.fbx",
-                PrimitiveType.Cylinder => "Cylinder.fbx",
-                PrimitiveType.Cube => "Cube.fbx",
-                PrimitiveType.Plane => "Plane.fbx",
-                _ => "Quad.fbx",
-            };
-            return Resources.GetBuiltinResource<Mesh>(file);
-        }
+        GameObject CreateMeshObject(PrimitiveType type, string objName) =>
+            ContentMeshes.CreateBuiltin(type, objName, generatedRoot);
 
         Material NewMaterial(Color color)
         {
