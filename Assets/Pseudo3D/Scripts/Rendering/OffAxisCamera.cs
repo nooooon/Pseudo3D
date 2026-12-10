@@ -24,7 +24,7 @@ namespace Pseudo3D.Rendering
         [Tooltip("見え方の調整（運動視差の強調など）。未指定なら強調なし")]
         [SerializeField] ViewSettings viewSettings;
 
-        [Tooltip("目の位置の入力（通常は EyePoseFilter。M2 以降は FallbackController）")]
+        [Tooltip("目の位置の入力（通常は FallbackController。その入力が EyePoseFilter）")]
         [SerializeField] MonoBehaviour eyeSource;
 
         [Header("クリップ（m）")]
@@ -97,7 +97,7 @@ namespace Pseudo3D.Rendering
                 currentEyeScreenSpaceM = calibration.defaultEyePosM;
                 hasEye = true;
             }
-            // 見失い中は最後の位置を保持（既定視点へ戻す処理は FallbackController の担当, M2）
+            // 入力が見失い中なら最後の位置を保持（FallbackController を入力にしていれば、常に追跡中として値が来る）
             return currentEyeScreenSpaceM;
         }
 

@@ -13,6 +13,9 @@ namespace Pseudo3D.Tracking
     ///    カメラのオフセットを足して画面座標系（原点＝画面中心, +X右, +Y上, +Z鑑賞者側, m）にする。
     ///
     /// カメラ映像は保存も送信もしない（ARCore に顔の位置を求めさせるだけ）。
+    ///
+    /// このコンポーネントを無効にすると AR Session も止める（Mock を選んでいる間はインカメラを使わない）。
+    /// ARCore（の Unity プラグイン）が同時に追える顔は 1 つだけ（supportedFaceCount = 1）。
     /// </summary>
     public class ArCoreFaceTracker : MonoBehaviour, IHeadTracker, ITrackerDiagnostics
     {
@@ -20,6 +23,8 @@ namespace Pseudo3D.Tracking
         const int EyeAOuter = 33, EyeAInner = 133, EyeBInner = 362, EyeBOuter = 263;
         const int RequiredVertexCount = 468;
 
+        [Tooltip("このトラッカーの有効・無効に合わせて開始・停止する AR Session。未指定ならシーンから探す")]
+        [SerializeField] ARSession session;
         [SerializeField] ARFaceManager faceManager;
         [SerializeField] ARCameraManager cameraManager;
         [Tooltip("インカメラの姿勢を表す Transform（XR Origin の AR カメラ）")]
@@ -55,6 +60,8 @@ namespace Pseudo3D.Tracking
 
         void OnEnable()
         {
+            if (session == null) session = FindAnyObjectByType<ARSession>(FindObjectsInactive.Include);
+            if (session != null) session.enabled = true;
             if (faceManager != null) faceManager.trackablesChanged.AddListener(OnFacesChanged);
             if (cameraManager != null) cameraManager.frameReceived += OnCameraFrame;
 #if UNITY_ANDROID && !UNITY_EDITOR
@@ -66,7 +73,12 @@ namespace Pseudo3D.Tracking
         {
             if (faceManager != null) faceManager.trackablesChanged.RemoveListener(OnFacesChanged);
             if (cameraManager != null) cameraManager.frameReceived -= OnCameraFrame;
+            // インカメラを止める（Mock を選んでいる間も ARCore がカメラを使い続けないように）
+            if (session != null) session.enabled = false;
+            currentFace = null;
             IsTracking = false;
+            Confidence = 0f;
+            FaceUpdateRateHz = 0f;
         }
 
         void OnDestroy()
@@ -95,13 +107,19 @@ namespace Pseudo3D.Tracking
 
         void OnFacesChanged(ARTrackablesChangedEventArgs<ARFace> args)
         {
-            // 追跡対象は 1 人。今の顔がいなくなったら、別の顔を選ぶ（複数顔の選び方は ViewerSelector の担当, M2）
+            // 追跡対象は 1 人。今の顔がいなくなったら、カメラに一番近い顔を選ぶ
+            // （ARCore は 1 顔しか返さないので、実際には ARCore が選んだ顔になる）
             if (currentFace == null || !IsUsable(currentFace))
             {
                 currentFace = null;
+                float nearestSqr = float.PositiveInfinity;
                 foreach (var face in faceManager.trackables)
                 {
-                    if (IsUsable(face)) { currentFace = face; break; }
+                    if (!IsUsable(face)) continue;
+                    float dSqr = arCameraTransform != null
+                        ? (face.transform.position - arCameraTransform.position).sqrMagnitude
+                        : 0f;
+                    if (dSqr < nearestSqr) { nearestSqr = dSqr; currentFace = face; }
                 }
             }
             if (currentFace == null) return;

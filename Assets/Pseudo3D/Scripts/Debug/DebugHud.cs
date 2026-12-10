@@ -1,3 +1,4 @@
+using Pseudo3D.Calibration;
 using Pseudo3D.Content;
 using Pseudo3D.Fallback;
 using Pseudo3D.Filtering;
@@ -15,6 +16,7 @@ namespace Pseudo3D.DebugTools
     /// 隠しデバッグ画面（暫定の IMGUI 版）。既定は非表示（表示すると GPU が約 13ms 重くなるため）。
     /// 開閉: 3本指タップ / F1 キー。
     /// 目の位置・FPS・フィルタのパラメータ調整・Mock の設定を表示する。
+    /// 調整値（キャリブレーションの反転・depthScale、フィルタ、Fallback、parallaxGain）は Save で端末内に保存し、起動時に読み込む。
     /// IMGUI の既定フォントは端末によって日本語が出ないので、画面上の表記は英語にしている。
     /// </summary>
     public class DebugHud : MonoBehaviour
@@ -40,6 +42,24 @@ namespace Pseudo3D.DebugTools
         float perfLogElapsedSec;
         Vector2 scroll;
         int prevTouchCount;
+        TuningStore tuning;
+
+        void Awake()
+        {
+            // 保存した調整値を読み込む（各コンポーネントは毎フレーム設定値を読むので、Awake で上書きすれば反映される）
+            tuning = new TuningStore();
+            var cal = offAxisCamera != null ? offAxisCamera.Calibration : null;
+            if (cal != null) tuning.Register("calibration", cal, cal.ToTuningJson);
+            if (offAxisCamera != null) tuning.Register("view", offAxisCamera.ViewSettings);
+            if (eyeFilter != null) tuning.Register("filter", eyeFilter.Settings);
+            if (fallback != null) tuning.Register("fallback", fallback.Settings);
+            tuning.Load();
+        }
+
+#if UNITY_EDITOR
+        // エディタでは Play 中の変更がアセットに残るので、終了時にアセットの値へ戻す（残したい値は Save で保存する）
+        void OnDestroy() => tuning?.RestoreOriginals();
+#endif
 
         void Update()
         {
@@ -106,6 +126,16 @@ namespace Pseudo3D.DebugTools
                 if (GUILayout.Button(fps.ToString())) Application.targetFrameRate = fps;
             GUILayout.EndHorizontal();
 
+            if (tuning != null)
+            {
+                GUILayout.BeginHorizontal();
+                GUILayout.Label("Tuning:", GUILayout.Width(70));
+                if (GUILayout.Button("Save")) tuning.Save();
+                if (GUILayout.Button("Reset")) tuning.ResetToDefaults();
+                GUILayout.EndHorizontal();
+                GUILayout.Label($"  {tuning.Status}");
+            }
+
             DrawRenderControls();
 
             if (trackerSwitcher != null && trackerSwitcher.Count > 0)
@@ -144,6 +174,12 @@ namespace Pseudo3D.DebugTools
                     GUILayout.Label($"Raw   : {Fmt(src.EyePositionScreenSpace)}  {(src.IsTracking ? "TRACK" : "LOST")}");
                 GUILayout.Label($"Filter: {Fmt(eyeFilter.EyePositionScreenSpace)}  {(eyeFilter.IsTracking ? "TRACK" : "LOST")}");
                 GUILayout.Label($"Rejected samples: {eyeFilter.RejectedSampleCount}");
+                var vl = eyeFilter.ViewerLock;
+                double nowSec = Time.realtimeSinceStartupAsDouble;
+                GUILayout.Label(vl.HasLock
+                    ? $"Viewer lock: {Fmt(vl.LockedPositionM)} seen {vl.SecondsSinceSeen(nowSec):F1}s ago  last {vl.LastResult}"
+                    : "Viewer lock: none");
+                GUILayout.Label($"  ignored other {vl.IgnoredOtherCount} / far {vl.IgnoredFarCount}");
             }
             if (offAxisCamera != null)
             {
@@ -198,14 +234,18 @@ namespace Pseudo3D.DebugTools
                 fs.maxExtrapolationSec = Slider("maxExtrap (s)", fs.maxExtrapolationSec, 0.05f, 0.5f);
                 fs.outputSmoothingSec = Slider("outSmooth (s)", fs.outputSmoothingSec, 0f, 0.15f);
                 fs.maxJumpM = Slider("maxJump (m)", fs.maxJumpM, 0.02f, 0.5f);
+                fs.maxViewerDistanceM = Slider("maxViewerDist (m)", fs.maxViewerDistanceM, 0f, 3f);
+                fs.viewerSwitchDistanceM = Slider("switchDist (m)", fs.viewerSwitchDistanceM, 0.05f, 0.5f);
+                fs.viewerSwitchDelaySec = Slider("switchDelay (s)", fs.viewerSwitchDelaySec, 0f, 5f);
             }
 
             if (mockTracker != null && mockTracker.isActiveAndEnabled && (eyeFilter == null || ReferenceEquals(eyeFilter.Source, mockTracker)))
             {
                 GUILayout.Space(8);
-                GUILayout.Label("-- Mock --  M:mouse O:sway Space:lost R:reset");
+                GUILayout.Label("-- Mock --  M:mouse O:sway I:intruder Space:lost R:reset");
                 mockTracker.FollowMouse = GUILayout.Toggle(mockTracker.FollowMouse, "Follow mouse");
                 mockTracker.AutoSway = GUILayout.Toggle(mockTracker.AutoSway, "Auto sway");
+                mockTracker.Intruder = GUILayout.Toggle(mockTracker.Intruder, "Intruder (other person)");
                 mockTracker.SampleRateHz = Slider("sampleRate (Hz)", mockTracker.SampleRateHz, 0f, 60f);
                 mockTracker.LatencySec = Slider("latency (s)", mockTracker.LatencySec, 0f, 0.2f);
                 mockTracker.NoiseStdDevM = Slider("noise (m)", mockTracker.NoiseStdDevM, 0f, 0.02f);

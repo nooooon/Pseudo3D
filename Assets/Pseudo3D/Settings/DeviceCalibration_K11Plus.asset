@@ -15,7 +15,7 @@ MonoBehaviour:
   deviceName: Lenovo Tab K11 Plus
   screenWidthM: 0.2494
   screenHeightM: 0.1496
-  cameraOffsetM: {x: 0, y: 0.085, z: 0}
-  cameraFovDeg: 78
+  cameraOffsetM: {x: 0, y: 0.08, z: 0}
+  cameraFovDeg: 67
   depthScale: 1
   defaultEyePosM: {x: 0, y: 0, z: 0.7}

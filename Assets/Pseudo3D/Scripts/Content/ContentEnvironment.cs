@@ -27,7 +27,7 @@ namespace Pseudo3D.Content
 
         [Header("光")]
         [SerializeField] Color ambientColor = new Color(0.06f, 0.06f, 0.08f);
-        [Tooltip("このコンテンツで使うキーライト（リアルタイム 1 灯）。null なら全ライトを消す")]
+        [Tooltip("このコンテンツで使うキーライト（リアルタイム 1 灯）。有効にしたとき useKeyLight に合わせて点灯・消灯する。null なら何もしない")]
         [SerializeField] Light keyLight;
         [SerializeField] bool useKeyLight = true;
 

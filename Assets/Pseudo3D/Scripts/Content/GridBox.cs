@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Pseudo3D.Calibration;
 using UnityEngine;
 
@@ -31,10 +32,20 @@ namespace Pseudo3D.Content
         [SerializeField] float popOutMarkerZM = -0.03f;
 
         Transform generatedRoot;
+        // 実行時に作ったマテリアル・テクスチャ（作り直し時と破棄時に解放する）
+        readonly List<Object> createdAssets = new List<Object>();
 
         void Start()
         {
             Build();
+        }
+
+        void OnDestroy() => DestroyCreatedAssets();
+
+        void DestroyCreatedAssets()
+        {
+            foreach (var o in createdAssets) if (o != null) Destroy(o);
+            createdAssets.Clear();
         }
 
         [ContextMenu("Rebuild")]
@@ -47,6 +58,7 @@ namespace Pseudo3D.Content
             }
 
             if (generatedRoot != null) Destroy(generatedRoot.gameObject);
+            DestroyCreatedAssets();
             generatedRoot = new GameObject("Generated").transform;
             generatedRoot.SetParent(transform, false);
 
@@ -55,6 +67,7 @@ namespace Pseudo3D.Content
             float d = depthM;
 
             Texture2D gridTex = CreateGridTexture(lineColor, backgroundColor);
+            createdAssets.Add(gridTex);
 
             // 奥
             CreateFace("Back", new Vector3(0, 0, d), Quaternion.identity, new Vector2(w, h), gridTex, 1f - backWallDim);
@@ -140,6 +153,7 @@ namespace Pseudo3D.Content
                 mat = new Material(shader);
             }
             mat.color = color;
+            createdAssets.Add(mat);
             return mat;
         }
 

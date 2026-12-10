@@ -4,7 +4,8 @@ using UnityEngine;
 namespace Pseudo3D.Filtering
 {
     /// <summary>
-    /// 生のトラッカー出力に「外れ値除去 → One Euro Filter → 予測」をかけて、自身も IHeadTracker として公開する。
+    /// 生のトラッカー出力に「鑑賞者のロック → 外れ値除去 → One Euro Filter → 予測」をかけて、自身も IHeadTracker として公開する。
+    /// 鑑賞者のロック（ViewerLock）は、後ろから覗いた人などの顔に乗り換えないためのもの。見失っても一定時間は保つ。
     /// カメラ（約20〜30fps）と描画（60〜90fps）の差は、サンプルを受け取ってからの経過時間ぶん速度で外挿して埋め、
     /// さらに描画フレームごとの指数平滑で、サンプルが届くたびの段差をならす。
     /// カメラの遅れ（撮影から受け取りまで）は maxLatencyCompensationSec まで先読みで取り戻す。
@@ -12,13 +13,14 @@ namespace Pseudo3D.Filtering
     /// 実行順: トラッカーの Update → 本クラスの LateUpdate(-100) → OffAxisCamera の LateUpdate(+100)
     /// </summary>
     [DefaultExecutionOrder(-100)]
-    public class EyePoseFilter : MonoBehaviour, IHeadTracker
+    public class EyePoseFilter : MonoBehaviour, IHeadTracker, ITrackDiscontinuity
     {
         [Tooltip("入力元（IHeadTracker を実装した MonoBehaviour）")]
         [SerializeField] MonoBehaviour source;
         [SerializeField] EyePoseFilterSettings settings;
 
         readonly OneEuroFilterVector3 filter = new OneEuroFilterVector3();
+        readonly ViewerLock viewerLock = new ViewerLock();
         IHeadTracker sourceTracker;
         double lastSeenSampleSec = double.NegativeInfinity; // 最後に評価したサンプルの撮影時刻（捨てたものも含む）
         double filteredSampleSec;                           // 最後にフィルタへ入れたサンプルの撮影時刻
@@ -37,6 +39,9 @@ namespace Pseudo3D.Filtering
         public EyePoseFilterSettings Settings => settings;
         public IHeadTracker Source => sourceTracker;
         public int RejectedSampleCount { get; private set; }
+        public ViewerLock ViewerLock => viewerLock;
+        /// <summary>追跡中に作り直した（出力が跳んだ）回数。FallbackController がこれを見て補間する。</summary>
+        public int DiscontinuityCount { get; private set; }
 
         /// <summary>入力元を差し替える（デバッグ画面でのトラッキング方式切替用）。</summary>
         public void SetSource(MonoBehaviour newSource)
@@ -44,6 +49,7 @@ namespace Pseudo3D.Filtering
             source = newSource;
             sourceTracker = HeadTrackerUtil.Resolve(source, this);
             lastSeenSampleSec = double.NegativeInfinity;
+            viewerLock.Clear();
             MarkLost();
         }
 
@@ -76,8 +82,12 @@ namespace Pseudo3D.Filtering
             {
                 lastSeenSampleSec = sampleSec;
                 Vector3 rawM = sourceTracker.EyePositionScreenSpace;
-                if (!filter.Initialized) Restart(rawM, sampleSec, now); // 初回 / 見失い明け
-                else AcceptOrReject(rawM, sampleSec, now);
+                // 別の人・遠すぎる顔は捨てる（フィルタにも入れない。続けば見失い扱いになり、Fallback が視点を保持する）
+                if (viewerLock.Evaluate(rawM, now, settings) == ViewerLock.Result.Accept)
+                {
+                    if (!filter.Initialized) Restart(rawM, sampleSec, now); // 初回 / 見失い明け
+                    else AcceptOrReject(rawM, sampleSec, now);
+                }
             }
 
             // 新しいサンプルが途絶えたら見失い扱い（次の新サンプルで再開）
@@ -122,7 +132,9 @@ namespace Pseudo3D.Filtering
                     RejectedSampleCount++;
                     return;
                 }
-                // 跳んだ先が続いた → 本当に移動した（または別人）とみなして作り直す
+                // 跳んだ先が続いた → 本当に移動した（または別人）とみなして作り直す。
+                // 出力が跳ぶので、FallbackController に知らせて補間させる
+                DiscontinuityCount++;
                 Restart(rawM, sampleSec, now);
                 return;
             }

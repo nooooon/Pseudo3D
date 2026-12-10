@@ -16,6 +16,7 @@ namespace Pseudo3D.Tracking
     ///   O              … 自動で左右に揺れるモード
     ///   Space          … 押している間「見失い」状態にする
     ///   R              … 既定位置に戻す
+    ///   I              … 「別の人」の模擬（intruderPeriodSec ごとに、別の位置の顔のサンプルが混ざる）
     /// </summary>
     public class MockTracker : MonoBehaviour, IHeadTracker, ITrackerDiagnostics
     {
@@ -40,6 +41,13 @@ namespace Pseudo3D.Tracking
         [Tooltip("位置ノイズの標準偏差（m）")]
         [SerializeField] float noiseStdDevM = 0.003f;
 
+        [Header("別の人の模擬（鑑賞者のロックの確認用）")]
+        [SerializeField] bool intruder;
+        [Tooltip("別の人の顔の位置（画面座標系, m）。後ろから覗いている想定")]
+        [SerializeField] Vector3 intruderEyePosM = new Vector3(0.25f, 0.08f, 1.1f);
+        [Tooltip("この周期（秒）の後半は、トラッカーが別の人の顔を返す")]
+        [SerializeField] float intruderPeriodSec = 1.2f;
+
         Vector3 targetEyePosM;
         double nextSampleTimeSec;
         bool lostHeld;
@@ -60,6 +68,7 @@ namespace Pseudo3D.Tracking
         public float SampleRateHz { get => sampleRateHz; set => sampleRateHz = Mathf.Max(0f, value); }
         public float LatencySec { get => latencySec; set => latencySec = Mathf.Max(0f, value); }
         public float NoiseStdDevM { get => noiseStdDevM; set => noiseStdDevM = Mathf.Max(0f, value); }
+        public bool Intruder { get => intruder; set => intruder = value; }
 
         void OnEnable()
         {
@@ -84,7 +93,9 @@ namespace Pseudo3D.Tracking
                 }
                 if (!lostHeld)
                 {
-                    pending.Enqueue((now, targetEyePosM + GaussianNoise() * noiseStdDevM));
+                    bool intruderSample = intruder && Mathf.Repeat((float)now, intruderPeriodSec) >= intruderPeriodSec * 0.5f;
+                    Vector3 pos = intruderSample ? intruderEyePosM : targetEyePosM;
+                    pending.Enqueue((now, pos + GaussianNoise() * noiseStdDevM));
                 }
             }
 
@@ -111,6 +122,7 @@ namespace Pseudo3D.Tracking
                 if (kb.mKey.wasPressedThisFrame) followMouse = !followMouse;
                 if (kb.oKey.wasPressedThisFrame) autoSway = !autoSway;
                 if (kb.rKey.wasPressedThisFrame) targetEyePosM = initialEyePosM;
+                if (kb.iKey.wasPressedThisFrame) intruder = !intruder;
                 lostHeld = kb.spaceKey.isPressed;
 
                 Vector2 move = Vector2.zero;

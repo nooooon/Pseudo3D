@@ -19,4 +19,7 @@ MonoBehaviour:
   maxExtrapolationSec: 0.15
   maxJumpM: 0.15
   maxConsecutiveRejects: 3
+  maxViewerDistanceM: 1.3
+  viewerSwitchDistanceM: 0.15
+  viewerSwitchDelaySec: 2
   staleTimeoutSec: 0.3

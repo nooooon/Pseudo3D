@@ -6,6 +6,7 @@ namespace Pseudo3D.Tracking
     /// <summary>
     /// EyePoseFilter の入力元（トラッキング方式）を切り替える。
     /// 起動時は、エディタでは editorDefaultIndex、実機では deviceDefaultIndex の方式を使う。
+    /// 選んでいないトラッカーのコンポーネントは無効にする（ARCore はインカメラを止める）。
     /// </summary>
     public class TrackerSwitcher : MonoBehaviour
     {
@@ -37,6 +38,11 @@ namespace Pseudo3D.Tracking
         {
             if (eyeFilter == null || index < 0 || index >= Count || trackers[index] == null) return;
             CurrentIndex = index;
+            for (int i = 0; i < trackers.Length; i++)
+            {
+                if (trackers[i] != null && i != index) trackers[i].enabled = false;
+            }
+            trackers[index].enabled = true;
             eyeFilter.SetSource(trackers[index]);
         }
     }

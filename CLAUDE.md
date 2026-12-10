@@ -22,7 +22,7 @@
 | 予備端末 | 京セラ KC-T305CN | ARCore掲載は「KC-T305」名義でCNは未確認。法人向けで長期供給・堅牢 |
 | エンジン | Unity 6（LTS）＋ URP | コンテンツ制作のしやすさ |
 | 画面の向き | 横向き固定 | |
-| 目標フレームレート | 安定した60fps（90Hz駆動は余裕があれば） | SD680クラスの性能を考慮 |
+| 目標フレームレート | 90fps（K11 Plus は 90Hz 固定で、60fps 指定では割り切れず 45fps になる） | 実機で 90fps を確認（レンダースケール 0.7、13章） |
 
 ### 端末スペックの要点
 - **Lenovo Tab K11 Plus**: Snapdragon 680 / Adreno 610、11.45インチ 2000×1200 IPS 90Hz、インカメラ 8MP 固定焦点
@@ -30,8 +30,8 @@
 
 ## 3. 未決事項
 
-- [ ] K11 PlusでARCore Augmented Faces（インカメラ）が実際に動くか → **M0で検証**
-- [ ] トラッキング方式の最終決定（ARCore / MediaPipe）
+- [x] K11 PlusでARCore Augmented Faces（インカメラ）が実際に動くか → 動いた（13章の M0）
+- [ ] トラッキング方式の最終決定（ARCore / MediaPipe）。ARCore（Unity プラグイン）は**同時に 1 顔しか追えない**ので、4.4 の「一番近い人を選ぶ」をするなら MediaPipe が必要
 - [ ] コンテンツのテーマ・シーン内容（「箱の中を覗く」構図が前提）
 - [ ] 設置方法（スタンド・高さ・角度、盗難防止）
 - [ ] 展示会場の照明条件
@@ -86,6 +86,8 @@ public interface IHeadTracker
 ### 4.4 視聴者の選択（ViewerSelector）
 - 複数の顔を検出した場合は **一番大きい顔（一番近い人）** を選ぶ。
 - 一度選んだ顔は、一定時間見失うまで維持する（ヒステリシスを持たせ、別の人に頻繁に切り替わらないようにする）。
+- 実装（ViewerLock, EyePoseFilter の前段）: 追跡中の鑑賞者に**ロック**し、ロック中の位置から `viewerSwitchDistanceM`（0.15m）以上離れた顔は別の人として無視する。鑑賞者を `viewerSwitchDelaySec`（2 秒）見なければロックを外して乗り換える（交代できるように）。`maxViewerDistanceM`（1.3m）より遠い顔は常に無視する。別の人のサンプルの間は「見失い」になり、FallbackController がその場で視点を保持する。
+- 注意: ARCore（Unity プラグイン）は同時に 1 顔しか返さないので、ARCore では誰を追うかは ARCore 任せになる（ArCoreFaceTracker は候補が複数あれば一番近い顔を選ぶ実装にしてある）。複数人から選ぶには MediaPipe（num_faces）が必要。
 
 ### 4.5 Off-axis投影（OffAxisCamera）
 - Robert Kooimaの「Generalized Perspective Projection」に基づく。
@@ -114,7 +116,7 @@ public interface IHeadTracker
 | defaultEyePosM | 未検出時の既定視点 |
 
 - キャリブレーションとデバッグの画面は **隠し操作**（例: 四隅の長押し、または3本指タップ）で開く。
-- 値は端末内に保存し、起動時に読み込む。
+- 値は端末内に保存し、起動時に読み込む（実装: `TuningStore`。デバッグ画面の Save / Reset）。
 
 ---
 
@@ -207,7 +209,7 @@ public interface IHeadTracker
   - Claude Code 側の設定: プロジェクト直下の `.mcp.json`（HTTP, `http://localhost:8080/mcp`）
   - 使い方: Unity で **Window → MCP for Unity** を開き **Start Server** → Claude Code を起動（初回は `.mcp.json` のサーバーを承認）
   - 前提: `uv`（Homebrew で導入済み）
-- **Android ビルド**: Unity エディタを閉じた状態で次を実行すると `Builds/Android/Pseudo3D.apk`（Development）ができる。エディタからはメニュー **Pseudo3D → Build Android**。
+- **Android ビルド**: Unity エディタを閉じた状態で次を実行すると `Builds/Android/Pseudo3D.apk`（Development）ができる。エディタからはメニュー **Pseudo3D → Build Android (Development)** / **(Release)**。
   ```
   /Applications/Unity/Hub/Editor/6000.4.3f1/Unity.app/Contents/MacOS/Unity -batchmode -quit -projectPath . -buildTarget Android -executeMethod Pseudo3D.EditorTools.AndroidBuilder.BuildDevelopment -logFile Logs/android_build.log
   ```
@@ -223,12 +225,14 @@ public interface IHeadTracker
 | Tracking/IHeadTracker.cs | トラッカーの interface、EyeSelection | 済 |
 | Tracking/MockTracker.cs | マウス・キー操作。サンプリング周期・遅延・ノイズを模擬 | 済 |
 | Filtering/OneEuroFilter.cs | One Euro Filter（Vector3） | 済 |
-| Filtering/EyePoseFilter.cs (+Settings) | 外れ値除去 → 平滑化 → 予測。自身も IHeadTracker | 済 |
-| Calibration/DeviceCalibration.cs | 機種ごとの実測値（ScriptableObject）。K11 Plus の値は計算値の仮置き | 済（端末内保存は未） |
+| Filtering/ViewerLock.cs | 鑑賞者のロック（4.4）。後ろから覗いた人などの顔に乗り換えない。デバッグ画面に無視した回数（other / far）と、Filter 欄にしきい値のスライダー。Mock の「Intruder」で別の人の顔を混ぜて確認できる | 済（実機で Mock により確認。実際に 2 人での確認は未） |
+| Filtering/EyePoseFilter.cs (+Settings) | 鑑賞者のロック → 外れ値除去 → 平滑化 → 予測。自身も IHeadTracker。外れ値が続いて作り直したときは `ITrackDiscontinuity` で知らせ、FallbackController が補間する | 済 |
+| Calibration/DeviceCalibration.cs | 機種ごとの値（ScriptableObject）。K11 Plus の値は下の「K11 Plus の寸法」 | 済 |
+| Calibration/TuningStore.cs | 調整値の端末内保存（`persistentDataPath/tuning.json`）。対象: キャリブレーションの mirrorX/mirrorY/depthScale、ViewSettings、EyePoseFilterSettings、FallbackSettings。起動時に読み込み、デバッグ画面の Save で保存・Reset でアセットの値に戻す。エディタでは終了時にアセットの値へ戻す（Play 中の変更がアセットに残らない） | 済（実機で確認） |
 | Rendering/OffAxisCamera.cs | 窓に揃えたカメラ＋非対称視錐台 | 済 |
-| Content/GridBox.cs | テスト用「グリッドの箱」を実行時に生成 | 済 |
-| ARCore/ArCoreFaceTracker.cs | AR Foundation（ARCore Augmented Faces, インカメラ）。顔メッシュの目の頂点（33/133, 362/263）から目の中点を求めて画面座標系へ変換 | 実装済み（M0 検証中） |
-| Tracking/TrackerSwitcher.cs | トラッキング方式の切り替え（エディタ=Mock, 実機=ARCore）。デバッグ画面のボタンからも切り替え | 済 |
+| Content/GridBox.cs | テスト用「グリッドの箱」を実行時に生成（作ったマテリアル・テクスチャは作り直し時と破棄時に解放） | 済 |
+| ARCore/ArCoreFaceTracker.cs | AR Foundation（ARCore Augmented Faces, インカメラ）。顔メッシュの目の頂点（33/133, 362/263）から目の中点を求めて画面座標系へ変換。無効にすると AR Session も止める（インカメラを使わない）。同時に追えるのは 1 顔（プラグインの `supportedFaceCount` が 1） | 済（実機で確認） |
+| Tracking/TrackerSwitcher.cs | トラッキング方式の切り替え（エディタ=Mock, 実機=ARCore）。デバッグ画面のボタンからも切り替え。選んでいないトラッカーは無効にする | 済 |
 | Editor/ArCoreSetup.cs | XR Plug-in Management で ARCore を有効化（Optional）し、OffAxisTest に AR Session / XR Origin（AR カメラは描画しない）を組み込む | 済 |
 | Fallback/FallbackController.cs (+Settings) | 見失い時の挙動（4.6）。惰性で減速 → その場で保持（1.5 秒）→ 既定視点へなめらかに戻す → 一定時間（5 秒）でアトラクトモード（8 の字に揺らす）→ 再検出で距離に応じた時間（0.08〜0.6 秒）で追跡へ。EyePoseFilter と OffAxisCamera の間に入る IHeadTracker | 済（実機で確認） |
 | Content/FloatingObjects.cs | テスト用「暗い空間に浮かぶ物体」を実行時に生成（陰影のある物体、床の影、塵）。既定のコンテンツ | 済（実機で描画を確認） |
@@ -236,7 +240,7 @@ public interface IHeadTracker
 | Content/ContentSwitcher.cs | テスト用コンテンツの切り替え（デバッグ画面の Scene ボタン） | 済 |
 | Content/ContentMeshes.cs | 組み込みメッシュ（コライダーなし）、トーラス・多面体・塵のメッシュ生成 | 済 |
 | Rendering/ViewSettings.cs | 見え方の調整（運動視差の強調係数 parallaxGain）。デバッグ画面のスライダー | 済 |
-| Editor/ContentSetup.cs | マテリアル・ViewSettings の作成、URP の影の距離（2.5m）と MSAA 2x、シーンへのライト・フォグ・コンテンツの組み込み（メニュー Pseudo3D → Setup Content） | 済 |
+| Editor/ContentSetup.cs | マテリアル・ViewSettings・FallbackSettings の作成、URP の設定（影: ソフト・2048・距離 2m、Mobile: MSAA なし・レンダースケール 0.7・HDR なし）、シーンへのライト（仰角 60° のソフトシャドウ）・フォグ・コンテンツの組み込み（メニュー Pseudo3D → Setup Content）。再実行すると手で変えた値は上書きされる | 済 |
 | AppBootstrap.cs | 起動時設定。targetFrameRate（60以上でリフレッシュレートを割り切れる値）、スリープ無効 | 済 |
 | Editor/AndroidBuilder.cs | APK ビルド（メニュー／コマンドライン） | 済 |
 | Debug/DebugHud.cs | 暫定の IMGUI デバッグ画面（F1 / 3本指タップ） | 済（カメラ映像の重ね表示などは未） |
@@ -279,3 +283,9 @@ public interface IHeadTracker
   - 実機の測定では、ソフトシャドウや 2048 にしても fps はほぼ変わらない。重さを決めているのは**レンダースケール**（画素数）。
   - アトラクトで視点が横に動いたとき: スケール 0.7 で 82〜88fps（ときどき 22ms）、**0.6 なら 90fps で一定**（GPU 約 9〜12ms）。
   - 決定: **レンダースケールは 0.7 のまま**（画質を優先。視点が大きく横に振れたときのわずかなコマ落ちは許容）。
+
+### K11 Plus の寸法（2026-12-10、ノギスでの実測ではなく仕様と端末の報告値から）
+- 画面の表示領域: **249.4 × 149.6 mm**（11.45 インチ 5:3 からの計算）。端末が報告する画素密度（xDpi 204.6 / yDpi 203.2 × 2000 / 1200px）とも ±1mm で一致。
+- 本体: 268.7 × 168.96 × 7.15 mm（Lenovo PSREF）。ベゼルは上下左右とも約 9.7mm。
+- インカメラ: 横向きで上側の長辺の中央にある前提で、画面中心から **y = +80mm**（画面の高さの半分 74.8mm ＋ ベゼルの半分 約 4.8mm）。位置の前提は目視で確認すること。
+- インカメラの画角: 焦点距離 2.759mm・センサー 3.656 × 2.742mm（Camera2 の値）から**水平 67°**（垂直 52.8°、対角 79.3°）。

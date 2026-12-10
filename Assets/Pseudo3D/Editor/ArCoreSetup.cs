@@ -133,7 +133,7 @@ namespace Pseudo3D.EditorTools
             cameraManager.autoFocusRequested = false;
 
             var faceManager = origin.GetComponent<ARFaceManager>();
-            faceManager.requestedMaximumFaceCount = 1;
+            faceManager.requestedMaximumFaceCount = 1; // ARCore は 1 顔のみ対応（2 以上を指定しても 1）
 
             // ArCoreFaceTracker（MockTracker と同じ GameObject に置く）
             var trackersGo = mock.gameObject;
@@ -143,6 +143,7 @@ namespace Pseudo3D.EditorTools
             so.FindProperty("cameraManager").objectReferenceValue = cameraManager;
             so.FindProperty("arCameraTransform").objectReferenceValue = origin.Camera.transform;
             so.FindProperty("calibration").objectReferenceValue = calibration;
+            so.FindProperty("session").objectReferenceValue = session;
             so.ApplyModifiedPropertiesWithoutUndo();
 
             // TrackerSwitcher（0: Mock, 1: ARCore。エディタでは Mock、実機では ARCore）

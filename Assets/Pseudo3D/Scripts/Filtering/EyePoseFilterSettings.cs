@@ -33,6 +33,14 @@ namespace Pseudo3D.Filtering
         [Tooltip("連続でこの回数捨てたら、跳んだ先を正として受け入れる")]
         public int maxConsecutiveRejects = 3;
 
+        [Header("鑑賞者のロック（別の人に取られないように）")]
+        [Tooltip("これより遠い顔は無視する（m）。鑑賞距離は 60〜100cm。0 で無効")]
+        public float maxViewerDistanceM = 1.3f;
+        [Tooltip("ロック中の鑑賞者の位置からこれ以上離れた顔は別の人とみなして無視する（m）")]
+        public float viewerSwitchDistanceM = 0.15f;
+        [Tooltip("ロック中の鑑賞者をこの時間（秒）見なければロックを外し、別の人に乗り換える")]
+        public float viewerSwitchDelaySec = 2.0f;
+
         [Header("見失い")]
         [Tooltip("サンプルがこの時間（秒）来なければ見失いとみなす")]
         public float staleTimeoutSec = 0.3f;
